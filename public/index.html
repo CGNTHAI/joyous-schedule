@@ -175,7 +175,8 @@ const nice=s=>{const d=parse(s);return (d.getMonth()+1)+"/"+d.getDate()+" ("+DOW
 const full=s=>{const d=parse(s);return d.getFullYear()+"년 "+(d.getMonth()+1)+"월 "+d.getDate()+"일 ("+DOW[d.getDay()]+")"};
 const today=()=>ymd(new Date());
 // 특별 예배: 담당 예배와 상관없이 부재 기간에 들어가면 모두 포함
-const SPECIAL={"2026-12-31":"송구영신예배"};
+const SPECIAL_MD={"12-25":"성탄예배","12-31":"송구영신예배"};
+const SPECIAL=new Proxy({},{get:(_,ds)=>typeof ds==="string"?SPECIAL_MD[ds.slice(5)]:undefined});
 const svcLabel=s=>SPECIAL[s.date]||(s.fri?"금요예배":"주일예배");
 function services(start,end,svc){svc=svc||"both";const out=[];if(!start||!end||end<start)return out;const d=parse(start),e=parse(end);let guard=0;while(d<=e&&guard++<800){const w=d.getDay();{const ds=ymd(d);if(SPECIAL[ds])out.push({date:ds,fri:false,sp:true});else if((w===0&&svc!=="fri")||(w===5&&svc!=="sun"))out.push({date:ds,fri:w===5})}d.setDate(d.getDate()+1)}return out}
 
