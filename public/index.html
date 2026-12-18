@@ -49,7 +49,7 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 </style>
 <header><div class="wrap">
 <h1>조이어스 & 방송 부재 일정표</h1>
-<p class="sub">부재 기간을 등록하면 빠지는 주일·금요예배가 날짜순으로 정리됩니다</p>
+<p class="sub">부재 기간을 등록하면 빠지는 주일·금요·특별 예배가 날짜순으로 정리됩니다</p>
 <nav role="tablist"><button id="t-check" role="tab" aria-selected="true">확인</button><button id="t-input" role="tab" aria-selected="false">입력</button></nav>
 </div></header>
 
@@ -74,6 +74,7 @@ main{padding:18px 0 60px}
 .when b{font:800 20px/1.2 Figtree,"Noto Sans KR",sans-serif}
 .svc{font-size:13px;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--blue);color:#fff}
 .fri .svc{background:var(--amber);color:#111}
+.stop.sp::before{border-color:var(--red)}.sp .svc{background:var(--red)}
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px 12px;align-items:center;background:var(--card);border-radius:12px;padding:10px 12px;margin-top:6px}
 .who{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .who strong{font-weight:700}
@@ -98,6 +99,7 @@ main{padding:18px 0 60px}
 .cell.off{background:none;opacity:.35;cursor:default}
 .cell.blank{visibility:hidden}
 .cell .n{font-size:13px;font-weight:700;align-self:flex-start;line-height:1}
+.cell.special .n{color:var(--red)}.cell.special{box-shadow:inset 0 -3px 0 var(--red)}
 .cell.sunday .n{color:var(--blue)}.cell.friday .n{color:#b77d00}
 .cell .cnt{font:800 20px/1 Figtree,sans-serif}
 .cell .dots{display:flex;flex-wrap:wrap;justify-content:center;gap:2px}
@@ -172,7 +174,10 @@ const DOW="일월화수목금토";
 const nice=s=>{const d=parse(s);return (d.getMonth()+1)+"/"+d.getDate()+" ("+DOW[d.getDay()]+")"};
 const full=s=>{const d=parse(s);return d.getFullYear()+"년 "+(d.getMonth()+1)+"월 "+d.getDate()+"일 ("+DOW[d.getDay()]+")"};
 const today=()=>ymd(new Date());
-function services(start,end,svc){svc=svc||"both";const out=[];if(!start||!end||end<start)return out;const d=parse(start),e=parse(end);let guard=0;while(d<=e&&guard++<800){const w=d.getDay();if((w===0&&svc!=="fri")||(w===5&&svc!=="sun"))out.push({date:ymd(d),fri:w===5});d.setDate(d.getDate()+1)}return out}
+// 특별 예배: 담당 예배와 상관없이 부재 기간에 들어가면 모두 포함
+const SPECIAL={"2026-12-31":"송구영신예배"};
+const svcLabel=s=>SPECIAL[s.date]||(s.fri?"금요예배":"주일예배");
+function services(start,end,svc){svc=svc||"both";const out=[];if(!start||!end||end<start)return out;const d=parse(start),e=parse(end);let guard=0;while(d<=e&&guard++<800){const w=d.getDay();{const ds=ymd(d);if(SPECIAL[ds])out.push({date:ds,fri:false,sp:true});else if((w===0&&svc!=="fri")||(w===5&&svc!=="sun"))out.push({date:ds,fri:w===5})}d.setDate(d.getDate()+1)}return out}
 
 let db=null,abs=[],subs={},loaded=false;
 let mode="list",calY,calM,sel=null;
@@ -180,6 +185,7 @@ try{mode=localStorage.getItem("joyMode")==="cal"?"cal":"list"}catch(e){}
 {const n=new Date();calY=n.getFullYear();calM=n.getMonth()}
 const RCOL=r=>`var(${RC[r]||"--mute"})`;
 function rowHTML(a,d){const k=a.id+"_"+d,v=subs[k]||"";return `<div class="row"><div class="who"><strong>${esc(a.name)}</strong>${pill(a.role)}</div><div class="subf"><input class="subin${v?"":" empty"}" data-k="${esc(k)}" data-a="${esc(a.id)}" data-d="${d}" value="${esc(v)}" placeholder="대체자 미정" list="people" aria-label="${esc(nice(d)+" "+a.name+" 대체자")}"><span class="ok" hidden>저장됨</span></div>${a.memo?`<div class="memo">${esc(a.memo)}</div>`:""}</div>`}
+const cnt=sv=>{const su=sv.filter(x=>!x.fri&&!x.sp).length,fr=sv.filter(x=>x.fri).length,sp=sv.filter(x=>x.sp).length;return `주일 ${su}회, 금요 ${fr}회`+(sp?`, 특별 ${sp}회`:"")};
 const byRole=(x,y)=>(x.role>y.role)-(x.role<y.role);
 function setMode(m){mode=m;try{localStorage.setItem("joyMode",m)}catch(e){}$("m-list").setAttribute("aria-pressed",m==="list");$("m-cal").setAttribute("aria-pressed",m==="cal");$("pastWrap").hidden=m==="cal";renderList()}
 
@@ -199,7 +205,7 @@ function renderList(){
   let open=0,n=0;
   for(const a of abs)for(const s of services(a.start,a.end,a.svc)){
     if(!past&&s.date<t)continue;
-    (by[s.date]??={fri:s.fri,items:[]}).items.push(a);
+    (by[s.date]??={fri:s.fri,sp:s.sp,label:svcLabel(s),items:[]}).items.push(a);
     if(s.date>=t){n++;if(!subs[a.id+"_"+s.date])open++}
   }
   $("s-n").textContent=loaded?n:"–";$("s-open").textContent=loaded?open:"–";
@@ -207,7 +213,7 @@ function renderList(){
   if(!loaded){$("list").innerHTML="";return}
   if(mode==="cal"){renderCal();return}
   if(!dates.length){$("list").innerHTML=`<div class="empty-state">${past?"등록된 부재 일정이 없습니다":"다가오는 부재 일정이 없습니다"}<br><br><button class="del" id="go-in">부재 기간 등록하기</button></div>`;$("go-in").onclick=()=>tab("input");return}
-  $("list").innerHTML='<div class="line">'+dates.map(d=>{const g=by[d];return `<div class="stop${g.fri?" fri":""}${d<t?" past":""}"><div class="when"><b>${esc(nice(d))}</b><span class="svc">${g.fri?"금요예배":"주일예배"}</span></div>`+
+  $("list").innerHTML='<div class="line">'+dates.map(d=>{const g=by[d];return `<div class="stop${g.fri?" fri":""}${g.sp?" sp":""}${d<t?" past":""}"><div class="when"><b>${esc(nice(d))}</b><span class="svc">${g.label}</span></div>`+
     g.items.sort(byRole).map(a=>rowHTML(a,d)).join("")+"</div>"}).join("")+"</div>";
 }
 function renderCal(){
@@ -218,13 +224,13 @@ function renderCal(){
   if(!sel||sel.slice(0,7)!==mk(1).slice(0,7)){const up=Object.keys(all).filter(d=>d.slice(0,7)===mk(1).slice(0,7)).sort();sel=up.find(d=>d>=t)||up[0]||null}
   let h=`<div class="calhead"><button id="c-prev" aria-label="이전 달">◀</button><b>${calY}년 ${calM+1}월</b><button id="c-next" aria-label="다음 달">▶</button></div><div class="grid">`+[..."일월화수목금토"].map((w,i)=>`<div class="dow${i===0?" sun":i===5?" fri":""}">${w}</div>`).join("");
   for(let i=0;i<lead;i++)h+='<div class="cell blank"></div>';
-  for(let d=1;d<=days;d++){const ds=mk(d),w=(lead+d-1)%7,svc=w===0||w===5,it=all[ds]||[];
+  for(let d=1;d<=days;d++){const ds=mk(d),w=(lead+d-1)%7,svc=w===0||w===5||!!SPECIAL[ds],it=all[ds]||[];
     const open=it.some(a=>!subs[a.id+"_"+ds]);
-    const cls=["cell",svc?"":"off",w===0?"sunday":"",w===5?"friday":"",it.length&&open&&ds>=t?"open":"",ds===t?"today":"",ds===sel?"sel":"",ds<t?"past":""].filter(Boolean).join(" ");
+    const cls=["cell",svc?"":"off",w===0?"sunday":"",w===5?"friday":"",it.length&&open&&ds>=t?"open":"",SPECIAL[ds]?"special":"",ds===t?"today":"",ds===sel?"sel":"",ds<t?"past":""].filter(Boolean).join(" ");
     const dots=it.slice(0,8).map(a=>`<i style="background:${RCOL(a.role)}"></i>`).join("");
     h+=svc?`<button class="${cls}" data-day="${ds}" aria-label="${esc(nice(ds)+(it.length?" 부재 "+it.length+"명":" 부재 없음"))}"><span class="n">${d}</span>${it.length?`<span class="cnt">${it.length}</span><span class="dots">${dots}</span>`:""}</button>`:`<div class="${cls}"><span class="n">${d}</span></div>`}
-  h+='</div><div class="legend"><span><i style="background:var(--red)"></i>싱어</span><span><i style="background:var(--blue)"></i>세션</span><span><i style="background:var(--amber)"></i>자막</span><span><i style="background:var(--green)"></i>송출</span><span><i style="background:var(--mag)"></i>음향</span><span><b class="ob"></b>대체자 미정</span></div><div class="detail">';
-  if(sel){const it=(all[sel]||[]).sort(byRole),fri=parse(sel).getDay()===5;h+=`<h3>${esc(nice(sel))}<span class="svc" style="${fri?"background:var(--amber);color:#111":""}">${fri?"금요예배":"주일예배"}</span></h3>`+(it.length?it.map(a=>rowHTML(a,sel)).join(""):'<p class="note">이 날은 부재가 없습니다.</p>')}
+  h+='</div><div class="legend"><span><i style="background:var(--red)"></i>싱어</span><span><i style="background:var(--blue)"></i>세션</span><span><i style="background:var(--amber)"></i>자막</span><span><i style="background:var(--green)"></i>송출</span><span><i style="background:var(--mag)"></i>음향</span><span><b class="ob"></b>대체자 미정</span><span style="color:var(--red)">밑줄 빨강: 특별 예배</span></div><div class="detail">';
+  if(sel){const it=(all[sel]||[]).sort(byRole),sp=SPECIAL[sel],fri=!sp&&parse(sel).getDay()===5;h+=`<h3>${esc(nice(sel))}<span class="svc" style="${sp?"background:var(--red)":fri?"background:var(--amber);color:#111":""}">${sp||(fri?"금요예배":"주일예배")}</span></h3>`+(it.length?it.map(a=>rowHTML(a,sel)).join(""):'<p class="note">이 날은 부재가 없습니다.</p>')}
   else h+='<p class="note">주일이나 금요일을 누르면 그날 빠지는 사람과 대체자를 볼 수 있습니다.</p>';
   $("list").innerHTML=h+"</div>";
 }
@@ -252,7 +258,7 @@ $("list").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.classList.
 
 function renderRegs(){
   const list=[...abs].sort((a,b)=>a.start<b.start?-1:1);
-  $("regs").innerHTML=!loaded?'<p class="note">불러오는 중…</p>':list.length?list.map(a=>{const sv=services(a.start,a.end,a.svc),su=sv.filter(s=>!s.fri).length;return `<div class="reg"><div><div class="who"><strong>${esc(a.name)}</strong>${pill(a.role)}</div><div class="d">${esc(nice(a.start))} ~ ${esc(nice(a.end))} · 주일 ${su}회, 금요 ${sv.length-su}회${a.memo?" · "+esc(a.memo):""}</div></div><button class="del" data-id="${esc(a.id)}">삭제</button></div>`}).join(""):'<p class="note">아직 등록된 부재 기간이 없습니다.</p>';
+  $("regs").innerHTML=!loaded?'<p class="note">불러오는 중…</p>':list.length?list.map(a=>{const sv=services(a.start,a.end,a.svc);return `<div class="reg"><div><div class="who"><strong>${esc(a.name)}</strong>${pill(a.role)}</div><div class="d">${esc(nice(a.start))} ~ ${esc(nice(a.end))} · ${cnt(sv)}${a.memo?" · "+esc(a.memo):""}</div></div><button class="del" data-id="${esc(a.id)}">삭제</button></div>`}).join(""):'<p class="note">아직 등록된 부재 기간이 없습니다.</p>';
   const names=[...new Set(abs.map(a=>a.name))];
   $("people").innerHTML=names.map(n=>`<option value="${esc(n)}">`).join("");
 }
@@ -265,10 +271,10 @@ $("regs").addEventListener("click",async e=>{
 });
 
 function preview(){
-  const s=$("f-start").value,e=$("f-end").value,v=$("f-svc").value,sv=services(s,e,v),su=sv.filter(x=>!x.fri).length;
+  const s=$("f-start").value,e=$("f-end").value,v=$("f-svc").value,sv=services(s,e,v);
   if(s&&e&&e<s)$("preview").textContent="종료일이 시작일보다 앞입니다";
   else if(s&&e&&!v)$("preview").textContent="담당 예배를 선택해 주세요";
-  else if(s&&e)$("preview").innerHTML=sv.length?`빠지는 예배: <b>주일 ${su}회, 금요 ${sv.length-su}회</b>`:"이 기간에는 주일·금요예배가 없습니다";
+  else if(s&&e)$("preview").innerHTML=sv.length?`빠지는 예배: <b>${cnt(sv)}</b>`:"이 기간에는 주일·금요예배가 없습니다";
   else $("preview").textContent="기간을 넣으면 빠지는 예배 횟수가 여기 나옵니다";
   $("save").disabled=!(db&&$("f-name").value.trim()&&$("f-role").value&&v&&s&&e&&e>=s&&sv.length);
 }
