@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>조이어스 & 방송 부재 일정표</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111,#eef0f3);--mute:light-dark(#5b6270,#9aa3b2);--line:light-dark(#e4e6ea,#252a33);--card:light-dark(#f6f7f9,#161a21);--red:#e6261f;--blue:#0a5cff;--amber:#ffb400;--green:#00a05a;--mag:#d6187a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+input,select{font-size:16px}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>window.joyDBReady=new Promise(r=>window.__joyResolve=r)</script>
+<script type="module">
+const firebaseConfig = {
+  apiKey: "AIzaSyCj10kwY7tFJaowVpiVL3Zp-y0iOnb_HRo",
+  authDomain: "joyous-schedule.firebaseapp.com",
+  projectId: "joyous-schedule",
+  storageBucket: "joyous-schedule.firebasestorage.app",
+  messagingSenderId: "34836360849",
+  appId: "1:34836360849:web:70d83ec8dc84df55aa5930"
+};
+import {initializeApp} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import {getFirestore,collection,doc,setDoc,deleteDoc,addDoc,onSnapshot,query,where,getDocs} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+try{
+  if(!firebaseConfig.projectId)throw new Error("no config");
+  const fs=getFirestore(initializeApp(firebaseConfig));
+  const wrap=s=>({docs:s.docs.map(d=>({id:d.id,data:()=>d.data()})),metadata:s.metadata});
+  const db={
+    collection:path=>({
+      onSnapshot:(next,err)=>onSnapshot(collection(fs,path),{includeMetadataChanges:true},s=>next(wrap(s)),err),
+      add:d=>addDoc(collection(fs,path),d),
+      where:(f,op,v)=>({get:async()=>wrap(await getDocs(query(collection(fs,path),where(f,op,v))))})
+    }),
+    doc:path=>({set:d=>setDoc(doc(fs,path),d),delete:()=>deleteDoc(doc(fs,path))})
+  };
+  window.__joyResolve(db);
+}catch(e){window.__joyResolve(null)}
+</script>
+</head>
+<body>
+<style>
+header{background:var(--blue);color:#fff;padding:22px 0 0}
+h1{font:800 clamp(26px,6vw,40px)/1.08 Figtree,"Noto Sans KR",sans-serif;margin:0 0 4px}
+.sub{margin:0 0 18px;opacity:.9;font-size:15px}
+nav{display:flex;gap:4px}
+nav button{flex:1;min-height:48px;border:0;border-radius:12px 12px 0 0;background:rgba(255,255,255,.16);color:#fff;font-weight:700;cursor:pointer}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+</style>
+<header><div class="wrap">
+<h1>조이어스 & 방송 부재 일정표</h1>
+<p class="sub">부재 기간을 등록하면 빠지는 주일·금요예배가 날짜순으로 정리됩니다</p>
+<nav role="tablist"><button id="t-check" role="tab" aria-selected="true">확인</button><button id="t-input" role="tab" aria-selected="false">입력</button></nav>
+</div></header>
+
+<style>
+main{padding:18px 0 60px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.stat{background:var(--card);border-radius:14px;padding:12px 14px}
+.stat b{display:block;font:800 30px/1.1 Figtree,sans-serif}
+.stat span{font-size:14px;color:var(--mute)}
+.stat.warn b{color:#b77d00}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 0 12px;flex-wrap:wrap}
+.bar label{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--mute);min-height:44px;cursor:pointer}
+.bar input{width:20px;height:20px}
+.note{font-size:14px;color:var(--mute)}
+.line{position:relative;padding-left:34px}
+.line::before{content:"";position:absolute;left:11px;top:8px;bottom:8px;width:6px;border-radius:3px;background:var(--blue)}
+.stop{position:relative;margin-bottom:22px}
+.stop::before{content:"";position:absolute;left:-31px;top:4px;width:20px;height:20px;border-radius:50%;background:var(--bg);border:5px solid var(--blue)}
+.stop.fri::before{border-color:var(--amber)}
+.stop.past{opacity:.55}
+.when{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.when b{font:800 20px/1.2 Figtree,"Noto Sans KR",sans-serif}
+.svc{font-size:13px;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--blue);color:#fff}
+.fri .svc{background:var(--amber);color:#111}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px 12px;align-items:center;background:var(--card);border-radius:12px;padding:10px 12px;margin-top:6px}
+.who{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.who strong{font-weight:700}
+.pill{font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;color:#fff;white-space:nowrap}
+.memo{grid-column:1/-1;font-size:13px;color:var(--mute);margin-top:-4px}
+.subf{display:flex;align-items:center;gap:6px}
+.subf input{width:100%;min-height:44px;border:2px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)}
+.subf input.empty{border-color:var(--amber);background:light-dark(#fff8e6,#2a2210)}
+.ok{font-size:12px;color:var(--green);white-space:nowrap}
+.empty-state{background:var(--card);border-radius:14px;padding:22px;text-align:center;color:var(--mute)}
+@media(max-width:520px){.row{grid-template-columns:1fr}}
+</style>
+<main class="wrap">
+<section id="v-check">
+<div class="stats"><div class="stat"><b id="s-n">–</b><span>다가오는 부재</span></div><div class="stat warn"><b id="s-open">–</b><span>대체자 미정</span></div></div>
+<div class="bar"><label><input type="checkbox" id="showPast"> 지난 일정도 보기</label><span class="note" id="status">불러오는 중…</span></div>
+<datalist id="people"></datalist>
+<div id="list"></div>
+</section>
+
+<style>
+#v-input[hidden],#v-check[hidden]{display:none}
+form{background:var(--card);border-radius:16px;padding:16px;display:grid;gap:12px}
+.f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+form label{display:grid;gap:4px;font-size:14px;font-weight:700}
+form input,form select{min-height:46px;border:2px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);width:100%}
+.preview{font-size:15px;color:var(--mute);min-height:1.5em}
+.preview b{color:var(--ink)}
+.btn{min-height:50px;border:0;border-radius:12px;background:var(--red);color:#fff;font-weight:800;font-size:17px;cursor:pointer}
+.btn:disabled{opacity:.45;cursor:default}
+h2{font:800 20px/1.2 Figtree,"Noto Sans KR",sans-serif;margin:28px 0 10px}
+.reg{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.reg .d{font-size:14px;color:var(--mute)}
+.del{min-height:44px;padding:0 14px;border:2px solid var(--line);border-radius:10px;background:none;cursor:pointer;white-space:nowrap}
+.del.sure{border-color:var(--red);color:var(--red);font-weight:700}
+@media(max-width:420px){.f2{grid-template-columns:1fr}}
+</style>
+<section id="v-input" hidden>
+<form id="form">
+<div class="f2">
+<label>이름<input id="f-name" autocomplete="off" required></label>
+<label>담당<select id="f-role" required></select></label>
+</div>
+<div class="f2">
+<label>시작일<input id="f-start" type="date" required></label>
+<label>종료일<input id="f-end" type="date" required></label>
+</div>
+<label>담당 예배<select id="f-svc" required><option value="">선택</option><option value="both">주일·금요 모두</option><option value="sun">주일예배만</option><option value="fri">금요예배만</option></select></label>
+<label>메모 (선택)<input id="f-memo" autocomplete="off" placeholder="예: 한국 방문"></label>
+<div class="preview" id="preview">기간을 넣으면 빠지는 예배 횟수가 여기 나옵니다</div>
+<button class="btn" id="save" disabled>등록하기</button>
+</form>
+<h2>등록된 부재 기간</h2>
+<div id="regs"></div>
+</section>
+</main>
+
+<script>
+{
+const ROLES=[["싱어","--red"],["메인건반","--blue"],["세컨건반","--blue"],["베이스","--blue"],["일렉","--blue"],["드럼","--blue"],["자막","--amber"],["송출","--green"],["음향","--mag"]];
+const RC=Object.fromEntries(ROLES);
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const ymd=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const parse=s=>{const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+const DOW="일월화수목금토";
+const nice=s=>{const d=parse(s);return (d.getMonth()+1)+"/"+d.getDate()+" ("+DOW[d.getDay()]+")"};
+const full=s=>{const d=parse(s);return d.getFullYear()+"년 "+(d.getMonth()+1)+"월 "+d.getDate()+"일 ("+DOW[d.getDay()]+")"};
+const today=()=>ymd(new Date());
+function services(start,end,svc){svc=svc||"both";const out=[];if(!start||!end||end<start)return out;const d=parse(start),e=parse(end);let guard=0;while(d<=e&&guard++<800){const w=d.getDay();if((w===0&&svc!=="fri")||(w===5&&svc!=="sun"))out.push({date:ymd(d),fri:w===5});d.setDate(d.getDate()+1)}return out}
+
+let db=null,abs=[],subs={},loaded=false;
+
+$("f-role").innerHTML='<option value="">선택</option>'+ROLES.map(r=>`<option>${r[0]}</option>`).join("");
+
+function tab(name){const c=name==="check";$("v-check").hidden=!c;$("v-input").hidden=c;$("t-check").setAttribute("aria-selected",c);$("t-input").setAttribute("aria-selected",!c);if(location.hash!=="#"+name)history.replaceState(null,"","#"+name)}
+$("t-check").onclick=()=>tab("check");$("t-input").onclick=()=>tab("input");
+addEventListener("hashchange",()=>tab(location.hash==="#input"?"input":"check"));
+tab(location.hash==="#input"?"input":"check");
+
+function pill(role){return `<span class="pill" style="background:var(${RC[role]||"--mute"})${RC[role]==="--amber"?";color:#111":""}">${esc(role)}</span>`}
+
+function renderList(){
+  if(document.activeElement&&document.activeElement.classList.contains("subin")){renderList.pending=true;return}
+  renderList.pending=false;
+  const t=today(),past=$("showPast").checked,by={};
+  let open=0,n=0;
+  for(const a of abs)for(const s of services(a.start,a.end,a.svc)){
+    if(!past&&s.date<t)continue;
+    (by[s.date]??={fri:s.fri,items:[]}).items.push(a);
+    if(s.date>=t){n++;if(!subs[a.id+"_"+s.date])open++}
+  }
+  $("s-n").textContent=loaded?n:"–";$("s-open").textContent=loaded?open:"–";
+  const dates=Object.keys(by).sort();
+  if(!loaded){$("list").innerHTML="";return}
+  if(!dates.length){$("list").innerHTML=`<div class="empty-state">${past?"등록된 부재 일정이 없습니다":"다가오는 부재 일정이 없습니다"}<br><br><button class="del" id="go-in">부재 기간 등록하기</button></div>`;$("go-in").onclick=()=>tab("input");return}
+  $("list").innerHTML='<div class="line">'+dates.map(d=>{const g=by[d];return `<div class="stop${g.fri?" fri":""}${d<t?" past":""}"><div class="when"><b>${esc(nice(d))}</b><span class="svc">${g.fri?"금요예배":"주일예배"}</span></div>`+
+    g.items.sort((x,y)=>(x.role>y.role)-(x.role<y.role)).map(a=>{const k=a.id+"_"+d,v=subs[k]||"";return `<div class="row"><div class="who"><strong>${esc(a.name)}</strong>${pill(a.role)}</div><div class="subf"><input class="subin${v?"":" empty"}" data-k="${esc(k)}" data-a="${esc(a.id)}" data-d="${d}" value="${esc(v)}" placeholder="대체자 미정" list="people" aria-label="${esc(nice(d)+" "+a.name+" 대체자")}"><span class="ok" hidden>저장됨</span></div>${a.memo?`<div class="memo">${esc(a.memo)}</div>`:""}</div>`}).join("")+"</div>"}).join("")+"</div>";
+}
+$("showPast").onchange=renderList;
+
+$("list").addEventListener("change",async e=>{
+  const i=e.target;if(!i.classList.contains("subin")||!db)return;
+  const v=i.value.trim(),k=i.dataset.k,ok=i.nextElementSibling;
+  i.classList.toggle("empty",!v);
+  try{
+    if(v)await db.doc("subs/"+k).set({sub:v,absId:i.dataset.a,date:i.dataset.d});
+    else await db.doc("subs/"+k).delete();
+    ok.textContent="저장됨";ok.hidden=false;setTimeout(()=>ok.hidden=true,1600);
+  }catch(err){ok.textContent="저장 실패";ok.style.color="var(--red)";ok.hidden=false}
+});
+$("list").addEventListener("focusout",()=>setTimeout(()=>{if(renderList.pending)renderList()},50));
+$("list").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.classList.contains("subin"))e.target.blur()});
+
+function renderRegs(){
+  const list=[...abs].sort((a,b)=>a.start<b.start?-1:1);
+  $("regs").innerHTML=!loaded?'<p class="note">불러오는 중…</p>':list.length?list.map(a=>{const sv=services(a.start,a.end,a.svc),su=sv.filter(s=>!s.fri).length;return `<div class="reg"><div><div class="who"><strong>${esc(a.name)}</strong>${pill(a.role)}</div><div class="d">${esc(nice(a.start))} ~ ${esc(nice(a.end))} · 주일 ${su}회, 금요 ${sv.length-su}회${a.memo?" · "+esc(a.memo):""}</div></div><button class="del" data-id="${esc(a.id)}">삭제</button></div>`}).join(""):'<p class="note">아직 등록된 부재 기간이 없습니다.</p>';
+  const names=[...new Set(abs.map(a=>a.name))];
+  $("people").innerHTML=names.map(n=>`<option value="${esc(n)}">`).join("");
+}
+$("regs").addEventListener("click",async e=>{
+  const b=e.target.closest(".del");if(!b||!db)return;
+  if(!b.classList.contains("sure")){b.classList.add("sure");b.textContent="정말 삭제";setTimeout(()=>{b.classList.remove("sure");b.textContent="삭제"},3000);return}
+  b.disabled=true;const id=b.dataset.id;
+  try{const s=await db.collection("subs").where("absId","==",id).get();for(const d of s.docs)await db.doc("subs/"+d.id).delete();await db.doc("absences/"+id).delete()}
+  catch(err){b.disabled=false;b.textContent="삭제 실패"}
+});
+
+function preview(){
+  const s=$("f-start").value,e=$("f-end").value,v=$("f-svc").value,sv=services(s,e,v),su=sv.filter(x=>!x.fri).length;
+  if(s&&e&&e<s)$("preview").textContent="종료일이 시작일보다 앞입니다";
+  else if(s&&e&&!v)$("preview").textContent="담당 예배를 선택해 주세요";
+  else if(s&&e)$("preview").innerHTML=sv.length?`빠지는 예배: <b>주일 ${su}회, 금요 ${sv.length-su}회</b>`:"이 기간에는 주일·금요예배가 없습니다";
+  else $("preview").textContent="기간을 넣으면 빠지는 예배 횟수가 여기 나옵니다";
+  $("save").disabled=!(db&&$("f-name").value.trim()&&$("f-role").value&&v&&s&&e&&e>=s&&sv.length);
+}
+$("form").addEventListener("input",preview);$("form").addEventListener("change",preview);
+$("f-start").addEventListener("change",()=>{if(!$("f-end").value||$("f-end").value<$("f-start").value)$("f-end").value=$("f-start").value;preview()});
+$("form").addEventListener("submit",async e=>{
+  e.preventDefault();if(!db)return;
+  const rec={name:$("f-name").value.trim(),role:$("f-role").value,start:$("f-start").value,end:$("f-end").value,svc:$("f-svc").value,memo:$("f-memo").value.trim(),createdAt:new Date().toISOString()};
+  $("save").disabled=true;$("save").textContent="등록 중…";
+  try{await db.collection("absences").add(rec);$("form").reset();$("save").textContent="등록하기";preview();tab("check");scrollTo(0,0)}
+  catch(err){$("save").textContent="등록 실패 · 다시 시도";$("save").disabled=false}
+});
+
+const hot=window.claude?.hot;
+hot?.snapshot(()=>({f:["f-name","f-role","f-start","f-end","f-memo","f-svc"].map(i=>$(i).value)}));
+const boot=d=>{if(d?.f)["f-name","f-role","f-start","f-end","f-memo","f-svc"].forEach((i,n)=>{if(d.f[n])$(i).value=d.f[n]});preview()};
+hot?.ready?hot.ready(boot):boot(hot?.data??{});
+
+renderList();renderRegs();
+(async()=>{
+  try{db=await window.joyDBReady}catch(e){db=null}
+  if(!db){$("status").textContent="저장소에 연결할 수 없습니다. Firebase 설정을 확인해 주세요.";loaded=true;renderList();renderRegs();return}
+  preview();
+  let aOk=false,sOk=false;
+  const timer=setTimeout(()=>{if(!(aOk&&sOk))$("status").textContent="연결이 늦어지고 있습니다…"},10000);
+  const fin=()=>{if(aOk&&sOk){clearTimeout(timer);$("status").textContent="모두에게 실시간 공유됩니다"}};
+  db.collection("absences").onSnapshot(s=>{abs=s.docs.map(d=>({id:d.id,...d.data()}));if(!s.metadata.fromCache){aOk=true;loaded=true}fin();if(loaded){renderList();renderRegs()}},err=>{clearTimeout(timer);$("status").textContent="일정을 불러오지 못했습니다";loaded=true;renderList();renderRegs()});
+  db.collection("subs").onSnapshot(s=>{subs=Object.fromEntries(s.docs.map(d=>[d.id,d.data().sub]));if(!s.metadata.fromCache)sOk=true;fin();renderList()},err=>{});
+})();
+}
+</script>
+</body>
+</html>
