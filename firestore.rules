@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 부재 기간: 링크가 있는 사람은 누구나 보고, 등록하고, 지울 수 있음
+    match /absences/{id} {
+      allow read, delete: if true;
+      allow create, update: if
+        request.resource.data.keys().hasOnly(['name','role','start','end','svc','memo','createdAt']) &&
+        request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40 &&
+        request.resource.data.role is string && request.resource.data.role.size() <= 20 &&
+        request.resource.data.start is string && request.resource.data.start.size() == 10 &&
+        request.resource.data.end is string && request.resource.data.end.size() == 10 &&
+        request.resource.data.svc in ['both','sun','fri'] &&
+        (!('memo' in request.resource.data) || (request.resource.data.memo is string && request.resource.data.memo.size() <= 100));
+    }
+
+    // 날짜별 대체자
+    match /subs/{id} {
+      allow read, delete: if true;
+      allow create, update: if
+        request.resource.data.keys().hasOnly(['sub','absId','date']) &&
+        request.resource.data.sub is string && request.resource.data.sub.size() > 0 && request.resource.data.sub.size() <= 40;
+    }
+
+    // 그 밖의 경로는 모두 막음
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
