@@ -19,14 +19,7 @@ input,select{font-size:16px}
 </style>
 <script>window.joyDBReady=new Promise(r=>window.__joyResolve=r)</script>
 <script type="module">
-const firebaseConfig = {
-  apiKey: "AIzaSyCj10kwY7tFJaowVpiVL3Zp-y0iOnb_HRo",
-  authDomain: "joyous-schedule.firebaseapp.com",
-  projectId: "joyous-schedule",
-  storageBucket: "joyous-schedule.firebasestorage.app",
-  messagingSenderId: "34836360849",
-  appId: "1:34836360849:web:70d83ec8dc84df55aa5930"
-};
+import {firebaseConfig} from "./firebase-config.js";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import {getFirestore,collection,doc,setDoc,deleteDoc,addDoc,onSnapshot,query,where,getDocs} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 try{
@@ -92,11 +85,39 @@ main{padding:18px 0 60px}
 .ok{font-size:12px;color:var(--green);white-space:nowrap}
 .empty-state{background:var(--card);border-radius:14px;padding:22px;text-align:center;color:var(--mute)}
 @media(max-width:520px){.row{grid-template-columns:1fr}}
+.seg{display:flex;background:var(--card);border-radius:12px;padding:4px;gap:4px;margin-bottom:12px}
+.seg button{flex:1;min-height:42px;border:0;border-radius:9px;background:none;font-weight:700;color:var(--mute);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.calhead{display:flex;align-items:center;justify-content:space-between;margin:4px 0 10px}
+.calhead b{font:800 20px/1.2 Figtree,"Noto Sans KR",sans-serif}
+.calhead button{width:44px;height:44px;border:2px solid var(--line);border-radius:10px;background:none;font-size:18px;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.dow{text-align:center;font-size:13px;font-weight:700;color:var(--mute);padding:2px 0}
+.dow.sun{color:var(--blue)}.dow.fri{color:#b77d00}
+.cell{min-height:64px;border:2px solid transparent;border-radius:10px;background:var(--card);padding:4px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;font:inherit;color:inherit}
+.cell.off{background:none;opacity:.35;cursor:default}
+.cell.blank{visibility:hidden}
+.cell .n{font-size:13px;font-weight:700;align-self:flex-start;line-height:1}
+.cell.sunday .n{color:var(--blue)}.cell.friday .n{color:#b77d00}
+.cell .cnt{font:800 20px/1 Figtree,sans-serif}
+.cell .dots{display:flex;flex-wrap:wrap;justify-content:center;gap:2px}
+.cell .dots i{width:7px;height:7px;border-radius:50%;display:block}
+.cell.open{border-color:var(--amber);background:light-dark(#fff8e6,#2a2210)}
+.cell.today .n{text-decoration:underline;text-underline-offset:3px}
+.cell.sel{outline:3px solid var(--ink);outline-offset:-1px}
+.cell.past{opacity:.55}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--mute);margin:10px 0 4px}
+.legend span{display:flex;align-items:center;gap:5px}.legend i{width:9px;height:9px;border-radius:50%;display:block}
+.legend .ob{width:14px;height:14px;border:2px solid var(--amber);border-radius:4px;display:block}
+.detail{margin-top:16px}
+.detail h3{font:800 18px/1.3 Figtree,"Noto Sans KR",sans-serif;margin:0 0 4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+@media(max-width:380px){.cell{min-height:56px}.cell .cnt{font-size:17px}}
 </style>
 <main class="wrap">
 <section id="v-check">
 <div class="stats"><div class="stat"><b id="s-n">–</b><span>다가오는 부재</span></div><div class="stat warn"><b id="s-open">–</b><span>대체자 미정</span></div></div>
-<div class="bar"><label><input type="checkbox" id="showPast"> 지난 일정도 보기</label><span class="note" id="status">불러오는 중…</span></div>
+<div class="seg" role="group" aria-label="보기 방식"><button id="m-list" aria-pressed="true">목록</button><button id="m-cal" aria-pressed="false">달력</button></div>
+<div class="bar"><label id="pastWrap"><input type="checkbox" id="showPast"> 지난 일정도 보기</label><span class="note" id="status">불러오는 중…</span></div>
 <datalist id="people"></datalist>
 <div id="list"></div>
 </section>
@@ -154,6 +175,13 @@ const today=()=>ymd(new Date());
 function services(start,end,svc){svc=svc||"both";const out=[];if(!start||!end||end<start)return out;const d=parse(start),e=parse(end);let guard=0;while(d<=e&&guard++<800){const w=d.getDay();if((w===0&&svc!=="fri")||(w===5&&svc!=="sun"))out.push({date:ymd(d),fri:w===5});d.setDate(d.getDate()+1)}return out}
 
 let db=null,abs=[],subs={},loaded=false;
+let mode="list",calY,calM,sel=null;
+try{mode=localStorage.getItem("joyMode")==="cal"?"cal":"list"}catch(e){}
+{const n=new Date();calY=n.getFullYear();calM=n.getMonth()}
+const RCOL=r=>`var(${RC[r]||"--mute"})`;
+function rowHTML(a,d){const k=a.id+"_"+d,v=subs[k]||"";return `<div class="row"><div class="who"><strong>${esc(a.name)}</strong>${pill(a.role)}</div><div class="subf"><input class="subin${v?"":" empty"}" data-k="${esc(k)}" data-a="${esc(a.id)}" data-d="${d}" value="${esc(v)}" placeholder="대체자 미정" list="people" aria-label="${esc(nice(d)+" "+a.name+" 대체자")}"><span class="ok" hidden>저장됨</span></div>${a.memo?`<div class="memo">${esc(a.memo)}</div>`:""}</div>`}
+const byRole=(x,y)=>(x.role>y.role)-(x.role<y.role);
+function setMode(m){mode=m;try{localStorage.setItem("joyMode",m)}catch(e){}$("m-list").setAttribute("aria-pressed",m==="list");$("m-cal").setAttribute("aria-pressed",m==="cal");$("pastWrap").hidden=m==="cal";renderList()}
 
 $("f-role").innerHTML='<option value="">선택</option>'+ROLES.map(r=>`<option>${r[0]}</option>`).join("");
 
@@ -177,11 +205,37 @@ function renderList(){
   $("s-n").textContent=loaded?n:"–";$("s-open").textContent=loaded?open:"–";
   const dates=Object.keys(by).sort();
   if(!loaded){$("list").innerHTML="";return}
+  if(mode==="cal"){renderCal();return}
   if(!dates.length){$("list").innerHTML=`<div class="empty-state">${past?"등록된 부재 일정이 없습니다":"다가오는 부재 일정이 없습니다"}<br><br><button class="del" id="go-in">부재 기간 등록하기</button></div>`;$("go-in").onclick=()=>tab("input");return}
   $("list").innerHTML='<div class="line">'+dates.map(d=>{const g=by[d];return `<div class="stop${g.fri?" fri":""}${d<t?" past":""}"><div class="when"><b>${esc(nice(d))}</b><span class="svc">${g.fri?"금요예배":"주일예배"}</span></div>`+
-    g.items.sort((x,y)=>(x.role>y.role)-(x.role<y.role)).map(a=>{const k=a.id+"_"+d,v=subs[k]||"";return `<div class="row"><div class="who"><strong>${esc(a.name)}</strong>${pill(a.role)}</div><div class="subf"><input class="subin${v?"":" empty"}" data-k="${esc(k)}" data-a="${esc(a.id)}" data-d="${d}" value="${esc(v)}" placeholder="대체자 미정" list="people" aria-label="${esc(nice(d)+" "+a.name+" 대체자")}"><span class="ok" hidden>저장됨</span></div>${a.memo?`<div class="memo">${esc(a.memo)}</div>`:""}</div>`}).join("")+"</div>"}).join("")+"</div>";
+    g.items.sort(byRole).map(a=>rowHTML(a,d)).join("")+"</div>"}).join("")+"</div>";
+}
+function renderCal(){
+  const t=today(),all={};
+  for(const a of abs)for(const s of services(a.start,a.end,a.svc))(all[s.date]??=[]).push(a);
+  const first=new Date(calY,calM,1),days=new Date(calY,calM+1,0).getDate(),lead=first.getDay();
+  const mk=d=>calY+"-"+pad(calM+1)+"-"+pad(d);
+  if(!sel||sel.slice(0,7)!==mk(1).slice(0,7)){const up=Object.keys(all).filter(d=>d.slice(0,7)===mk(1).slice(0,7)).sort();sel=up.find(d=>d>=t)||up[0]||null}
+  let h=`<div class="calhead"><button id="c-prev" aria-label="이전 달">◀</button><b>${calY}년 ${calM+1}월</b><button id="c-next" aria-label="다음 달">▶</button></div><div class="grid">`+[..."일월화수목금토"].map((w,i)=>`<div class="dow${i===0?" sun":i===5?" fri":""}">${w}</div>`).join("");
+  for(let i=0;i<lead;i++)h+='<div class="cell blank"></div>';
+  for(let d=1;d<=days;d++){const ds=mk(d),w=(lead+d-1)%7,svc=w===0||w===5,it=all[ds]||[];
+    const open=it.some(a=>!subs[a.id+"_"+ds]);
+    const cls=["cell",svc?"":"off",w===0?"sunday":"",w===5?"friday":"",it.length&&open&&ds>=t?"open":"",ds===t?"today":"",ds===sel?"sel":"",ds<t?"past":""].filter(Boolean).join(" ");
+    const dots=it.slice(0,8).map(a=>`<i style="background:${RCOL(a.role)}"></i>`).join("");
+    h+=svc?`<button class="${cls}" data-day="${ds}" aria-label="${esc(nice(ds)+(it.length?" 부재 "+it.length+"명":" 부재 없음"))}"><span class="n">${d}</span>${it.length?`<span class="cnt">${it.length}</span><span class="dots">${dots}</span>`:""}</button>`:`<div class="${cls}"><span class="n">${d}</span></div>`}
+  h+='</div><div class="legend"><span><i style="background:var(--red)"></i>싱어</span><span><i style="background:var(--blue)"></i>세션</span><span><i style="background:var(--amber)"></i>자막</span><span><i style="background:var(--green)"></i>송출</span><span><i style="background:var(--mag)"></i>음향</span><span><b class="ob"></b>대체자 미정</span></div><div class="detail">';
+  if(sel){const it=(all[sel]||[]).sort(byRole),fri=parse(sel).getDay()===5;h+=`<h3>${esc(nice(sel))}<span class="svc" style="${fri?"background:var(--amber);color:#111":""}">${fri?"금요예배":"주일예배"}</span></h3>`+(it.length?it.map(a=>rowHTML(a,sel)).join(""):'<p class="note">이 날은 부재가 없습니다.</p>')}
+  else h+='<p class="note">주일이나 금요일을 누르면 그날 빠지는 사람과 대체자를 볼 수 있습니다.</p>';
+  $("list").innerHTML=h+"</div>";
 }
 $("showPast").onchange=renderList;
+$("m-list").onclick=()=>setMode("list");$("m-cal").onclick=()=>setMode("cal");
+$("list").addEventListener("click",e=>{
+  if(e.target.closest("#c-prev")){calM--;if(calM<0){calM=11;calY--}sel=null;renderList();return}
+  if(e.target.closest("#c-next")){calM++;if(calM>11){calM=0;calY++}sel=null;renderList();return}
+  const c=e.target.closest("[data-day]");if(c){sel=c.dataset.day;renderList()}
+});
+setMode(mode);
 
 $("list").addEventListener("change",async e=>{
   const i=e.target;if(!i.classList.contains("subin")||!db)return;
